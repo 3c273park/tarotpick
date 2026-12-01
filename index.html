@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="타로">
-<meta name="description" content="질문을 적고 카드를 뽑으면 Gemini나 ChatGPT에 보낼 해석 프롬프트까지 만들어 주는 타로 뽑기">
+<meta name="description" content="질문을 적고 카드를 뽑으면 AI에게 보낼 해석 프롬프트까지 만들어 주는 타로 뽑기">
 <title>Tarot Draw</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -294,11 +294,22 @@ details.prompt pre {
 .manual textarea { min-height: 150px; font-size: 0.85rem; }
 .actionbar {
   position: sticky; bottom: 0; z-index: 20; margin-top: 18px;
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  display: grid; gap: 7px;
   padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
   background: var(--bg); border-top: 1px solid var(--line);
 }
-.actionbar .btn { min-height: 52px; padding: 0 6px; font-size: 0.86rem; }
+.actionbar .btn { min-height: 54px; font-size: 0.98rem; }
+.after-copy { margin: 0; text-align: center; font-size: 0.83rem; color: var(--faint); }
+.after-copy.done {
+  display: grid; gap: 3px; padding: 12px 12px 13px; border-radius: 12px;
+  background: var(--accent-wash); border: 1px solid var(--accent-line); color: var(--accent);
+  animation: notice .45s cubic-bezier(.2, .9, .3, 1.25);
+}
+.after-copy.done b { font-size: 1.08rem; font-weight: 700; line-height: 1.3; }
+.after-copy.done span { font-size: 0.93rem; font-weight: 500; color: var(--ink); line-height: 1.4; }
+@keyframes notice { from { transform: scale(0.94); opacity: 0; } to { transform: none; opacity: 1; } }
+.sub-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 24px; margin: 2px 0 10px; }
+.sub-actions .link { display: inline-flex; align-items: center; padding: 8px 2px; }
 .again { display: block; margin: 0 auto; }
 
 .kbbar {
@@ -322,6 +333,16 @@ details.prompt pre {
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px;
   padding: 26px 20px 18px; box-shadow: var(--shadow);
 }
+.modal-card { animation: notice .3s cubic-bezier(.2, .9, .3, 1.2); }
+.modal-card.notice-card { text-align: center; gap: 12px; padding: 32px 22px 20px; }
+.notice-mark {
+  margin: 0 auto; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--accent-wash); border: 1px solid var(--accent-line); color: var(--accent);
+  display: grid; place-items: center; font-size: 1.6rem; line-height: 1;
+}
+.notice-t { margin: 0; font: 700 1.35rem/1.3 var(--sans); color: var(--ink); }
+.notice-s { margin: 0; font-size: 0.95rem; line-height: 1.6; color: var(--muted); }
+.notice-card .btn { margin-top: 4px; }
 .modal-q { margin: 0; font: 400 1.02rem/1.65 var(--sans); text-align: center; }
 .modal-q b { font-weight: 700; color: var(--accent); }
 .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -444,12 +465,15 @@ body {
       <summary>AI에게 보낼 프롬프트 보기</summary>
       <pre id="promptPreview"></pre>
     </details>
+    <div class="sub-actions">
+      <button type="button" class="link" id="copyCards">카드 목록만 복사</button>
+      <a class="link" id="gpt" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">브라우저에서 ChatGPT 열기</a>
+    </div>
     <button type="button" class="link again" id="again">새로운 타로 보기</button>
     <p class="disclaimer">타로는 재미와 참고용이에요. 중요한 결정은 스스로 신중하게 판단해 주세요.</p>
     <div class="actionbar">
-      <button type="button" class="btn" id="copyAll">결과 복사</button>
-      <a class="btn primary" id="gemini" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini</a>
-      <a class="btn primary" id="gpt" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>
+      <button type="button" class="btn primary block" id="copyPrompt">해석 프롬프트 복사</button>
+      <p class="after-copy" id="afterCopy">복사한 뒤 ChatGPT 앱을 열어 붙여넣으세요.</p>
     </div>
   </section>
 
@@ -473,7 +497,8 @@ body {
         </div></li>
         <li><i>4</i><div>
           <h3>해석을 받으세요</h3>
-          <p>결과 화면에서 Gemini나 ChatGPT를 누르면 프롬프트가 복사되고 해당 사이트가 열립니다. 입력창에 붙여넣기만 하면 됩니다. 결과 복사는 뽑은 카드 목록과 프롬프트를 함께 복사해, 메모에 남기거나 다른 AI에 쓰기 좋아요.</p>
+          <p>결과 화면에서 해석 프롬프트 복사를 누른 뒤, 평소 쓰는 AI 앱을 열어 붙여넣으면 됩니다. 프롬프트 안에 질문과 뽑은 카드가 모두 들어 있어요.</p>
+          <p style="margin-top:8px">ChatGPT 앱에서 물어보면 그 대화가 계정에 남아, 지난 리딩을 나중에 다시 찾아볼 수 있습니다. ChatGPT에 타로용 폴더(프로젝트)를 하나 만들어 거기서만 물어보면 리딩이 한곳에 모입니다.</p>
         </div></li>
       </ol>
 
@@ -501,6 +526,14 @@ body {
       <button type="button" class="btn block backhome" data-go="setup">카드 뽑으러 가기</button>
     </div>
   </section>
+</div>
+<div class="modal" id="copied" hidden>
+  <div class="modal-card notice-card" role="status" aria-live="polite">
+    <p class="notice-mark">✓</p>
+    <p class="notice-t">복사했어요</p>
+    <p class="notice-s">ChatGPT 앱을 열어<br>입력창에 붙여넣으세요</p>
+    <button type="button" class="btn primary" id="copiedOk">확인</button>
+  </div>
 </div>
 <div class="modal" id="confirm" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmQ">
@@ -1088,22 +1121,44 @@ body {
     }).join('');
     $('#promptPreview').textContent = buildPrompt(S.question, S.category, S.count, S.positions, picked);
     $('#manual').hidden = true;
+    setAfterCopy('복사한 뒤 ChatGPT 앱을 열어 붙여넣으세요.', false);
   }
-  function copyAll() {
-    var picked = pickedCards();
-    var text = buildAllText(S.question, S.positions, picked) +
-      '\n\n--- AI 심층 분석 프롬프트 ---\n\n' +
-      buildPrompt(S.question, S.category, S.count, S.positions, picked);
-    copyText(text).then(function (ok) {
-      if (ok) toast('결과와 해석 프롬프트를 복사했어요.');
-      else { toast('복사가 막혀 있어요. 아래 내용을 직접 복사하세요.'); showManual(text); }
-    });
+  // Centred confirmation, so it is unmissable before the person switches apps.
+  var copiedTimer;
+  function showCopied() {
+    $('#copied').hidden = false;
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(hideCopied, 3200);
   }
-  function copyForAI(service) {
+  function hideCopied() {
+    clearTimeout(copiedTimer);
+    $('#copied').hidden = true;
+  }
+  function setAfterCopy(text, done2) {
+    var el = $('#afterCopy');
+    if (done2) el.innerHTML = '<b>✓ 복사했어요</b><span>' + esc(text) + '</span>';
+    else el.textContent = text;
+    el.className = 'after-copy' + (done2 ? ' done' : '');
+  }
+  // The prompt already carries the question and the drawn cards, so one copy is all the AI needs.
+  function copyPrompt() {
     var prompt = buildPrompt(S.question, S.category, S.count, S.positions, pickedCards());
     copyText(prompt).then(function (ok) {
-      if (ok) toast('프롬프트를 복사했어요. ' + service + ' 입력창에 붙여넣으세요.');
-      else { toast('복사가 막혀 있어요. 아래 내용을 직접 복사하세요.'); showManual(prompt); }
+      if (ok) {
+        setAfterCopy('ChatGPT 앱을 열어 붙여넣으세요.', true);
+        showCopied();
+      } else {
+        toast('복사가 막혀 있어요. 아래 내용을 직접 복사하세요.');
+        setAfterCopy('자동 복사가 막혀 있어요. 위 상자의 내용을 직접 복사하세요.', false);
+        showManual(prompt);
+      }
+    });
+  }
+  function copyCards() {
+    var text = buildAllText(S.question, S.positions, pickedCards());
+    copyText(text).then(function (ok) {
+      if (ok) toast('카드 목록을 복사했어요.');
+      else { toast('복사가 막혀 있어요. 아래 내용을 직접 복사하세요.'); showManual(text); }
     });
   }
   function newReading() {
@@ -1196,9 +1251,9 @@ body {
     $('#randomPick').addEventListener('click', autoPick);
     $('#toResult').addEventListener('click', function () { buildResult(); show('result'); });
 
-    $('#copyAll').addEventListener('click', copyAll);
-    $('#gemini').addEventListener('click', function () { copyForAI('Gemini'); });
-    $('#gpt').addEventListener('click', function () { copyForAI('ChatGPT'); });
+    $('#copyPrompt').addEventListener('click', copyPrompt);
+    $('#copyCards').addEventListener('click', copyCards);
+    $('#gpt').addEventListener('click', copyPrompt);
     $('#again').addEventListener('click', newReading);
 
     // header menu
@@ -1217,8 +1272,10 @@ body {
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       setMenu(false);
+      hideCopied();
       if (!$('#confirm').hidden) closeUndo();
     });
+    $('#copied').addEventListener('click', hideCopied);
 
     // change a card that was already drawn
     $('#slots').addEventListener('click', function (e) {
