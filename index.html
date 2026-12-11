@@ -248,12 +248,13 @@ textarea:focus, .input:focus { border-color: var(--accent); outline: 2px solid v
 .slots.many .undo { width: 18px; height: 18px; top: -6px; right: -6px; font-size: 0.68rem; }
 @keyframes pop { from { transform: scale(0.55); opacity: 0.4; } to { transform: none; opacity: 1; } }
 
-/* The hint takes the leftover space, so it always sits just above the deck. */
-.how { margin: auto 0 0; min-height: 2.6em; color: var(--muted); font-size: 0.9rem; text-align: center; }
+/* A capped spacer: the deck follows the slots closely instead of being pushed to the screen's bottom. */
+.pick-gap { flex: 1 1 0; max-height: 40px; }
+.how { margin: 0; min-height: 2.6em; color: var(--muted); font-size: 0.9rem; text-align: center; }
 .how.state { color: var(--accent); font-weight: 500; }
-.deckzone { position: relative; z-index: 2; height: 190px; }
+.deckzone { position: relative; z-index: 2; height: 202px; }
 .bzone {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 190px;
+  position: absolute; left: 0; right: 0; bottom: 0; height: 202px;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .bcard {
@@ -264,7 +265,8 @@ textarea:focus, .input:focus { border-color: var(--accent); outline: 2px solid v
 .bzone.live .bcard { transition: none; }
 .bcard.active { box-shadow: inset 0 0 0 1.5px var(--accent), 0 8px 22px rgba(124, 200, 180, 0.35); }
 .bcard.ready { box-shadow: inset 0 0 0 2px var(--on-btn), 0 0 0 3px var(--accent), 0 10px 26px rgba(124, 200, 180, 0.5); }
-.pick-actions { display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 52px; margin-top: 4px; }
+.pick-actions { display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 52px; margin-top: 8px; }
+#toResult { margin-top: 10px; }
 
 /* result */
 .quote { margin: 0 0 14px; padding-left: 16px; border-left: 2px solid var(--accent); font: 400 1.15rem/1.65 var(--serif-ko); max-width: 40rem; }
@@ -310,6 +312,28 @@ details.prompt pre {
 @keyframes notice { from { transform: scale(0.94); opacity: 0; } to { transform: none; opacity: 1; } }
 .sub-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 24px; margin: 2px 0 10px; }
 .sub-actions .link { display: inline-flex; align-items: center; padding: 8px 2px; }
+
+/* feedback form */
+#fbForm .label { display: block; margin: 24px 0 8px; }
+#fbForm textarea { min-height: 96px; }
+.fb-score { border: 0; padding: 0; margin: 0; min-width: 0; }
+.fb-score legend { padding: 0; margin-bottom: 10px; }
+.score-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.score-btn {
+  min-height: 52px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--muted);
+  font: 600 1.05rem var(--serif-en); font-variant-numeric: lining-nums;
+  transition: border-color .2s, background .2s, color .2s;
+}
+.score-btn[aria-checked="true"] { border-color: var(--accent); background: var(--accent-wash); color: var(--ink); }
+.score-ends { display: flex; justify-content: space-between; margin-top: 7px; font-size: 0.78rem; color: var(--faint); }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+#fbSend { margin-top: 26px; }
+#fbForm .note { margin-top: 18px; }
+.fb-done { text-align: center; padding: 34px 0 10px; display: grid; gap: 10px; }
+.fb-done .notice-mark { font-size: 1.6rem; }
+.fb-done h2 { margin: 0; font: 600 1.3rem/1.4 var(--serif-ko); }
+.fb-done p { margin: 0; color: var(--muted); font-size: 0.93rem; }
 .again { display: block; margin: 0 auto; }
 
 .kbbar {
@@ -442,6 +466,7 @@ body {
     <h1 id="h-pick" tabindex="-1" style="font-size:1.4rem;margin-bottom:8px">카드를 뽑아주세요</h1>
     <p class="q-echo" id="qEcho"></p>
     <div class="slots" id="slots"></div>
+    <div class="pick-gap"></div>
     <p class="how" id="how"></p>
     <div class="deckzone"><div class="bzone" id="bzone"></div></div>
     <div class="pick-actions" id="pickActions">
@@ -468,6 +493,7 @@ body {
     <div class="sub-actions">
       <button type="button" class="link" id="copyCards">카드 목록만 복사</button>
       <a class="link" id="gpt" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">브라우저에서 ChatGPT 열기</a>
+      <button type="button" class="link" data-go="feedback">의견 보내기</button>
     </div>
     <button type="button" class="link again" id="again">새로운 타로 보기</button>
     <p class="disclaimer">타로는 재미와 참고용이에요. 중요한 결정은 스스로 신중하게 판단해 주세요.</p>
@@ -521,8 +547,36 @@ body {
     <h1 id="h-feedback" tabindex="-1">피드백</h1>
     <div class="page-body">
       <p>쓰면서 불편했던 점, 해석이 얼마나 맞았는지, 있었으면 하는 기능을 알려 주세요. 보내 주신 의견은 다음 업데이트에 반영합니다.</p>
-      <button type="button" class="btn primary block" id="fbBtn">의견 남기기</button>
-      <p class="help" id="fbHelp" aria-live="polite">의견을 받는 창구를 준비하고 있어요.</p>
+
+      <form id="fbForm" novalidate>
+        <fieldset class="fb-score">
+          <legend class="label">해석이 도움이 되었나요?</legend>
+          <div class="score-row" id="scoreRow" role="radiogroup" aria-label="해석 만족도"></div>
+          <div class="score-ends"><span>아쉬웠어요</span><span>좋았어요</span></div>
+        </fieldset>
+
+        <label class="label" for="fbBad">불편했던 점</label>
+        <textarea id="fbBad" maxlength="1000" placeholder="예: 카드를 위로 끌어올릴 때 자꾸 손이 미끄러져요."></textarea>
+
+        <label class="label" for="fbWant">있었으면 하는 기능</label>
+        <textarea id="fbWant" maxlength="1000" placeholder="예: 지난번에 뽑은 카드를 다시 보고 싶어요."></textarea>
+
+        <label class="label" for="fbContact">연락처 (선택)</label>
+        <input class="input" id="fbContact" type="text" maxlength="100" placeholder="답을 받고 싶으면 이메일이나 아이디">
+
+        <input class="hp" id="fbHp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="note">질문 내용이나 개인정보는 적지 마세요. 이 앱은 여러분이 적은 질문을 어디에도 저장하지 않습니다. 보낼 때 기기와 브라우저 정보가 함께 전송됩니다.</p>
+
+        <button type="submit" class="btn primary block" id="fbSend">의견 보내기</button>
+        <p class="help" id="fbHelp" aria-live="polite"></p>
+      </form>
+
+      <div class="fb-done" id="fbDone" hidden>
+        <p class="notice-mark">✓</p>
+        <h2>보내 주셔서 고맙습니다</h2>
+        <p>읽어 보고 다음 업데이트에 반영할게요.</p>
+      </div>
+
       <button type="button" class="btn block backhome" data-go="setup">카드 뽑으러 가기</button>
     </div>
   </section>
@@ -752,6 +806,9 @@ body {
 
   
 
+  // 구글 앱스 스크립트 웹앱 주소 (배포 후 여기에 붙여넣으면 의견 보내기가 켜집니다)
+  var FEEDBACK_URL = '';
+
   function $(s, r) { return (r || document).querySelector(s); }
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -837,6 +894,11 @@ body {
       if (b.dataset.go === name) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
+    if (name === 'feedback' && !$('#fbDone').hidden) {
+      $('#fbDone').hidden = true;
+      $('#fbForm').hidden = false;
+      fbSay(FEEDBACK_URL ? '' : '의견 창구를 준비하고 있어요. 곧 열어 둘게요.');
+    }
     window.scrollTo(0, 0);
     var h = $('#s-' + name + ' h1');
     if (h) h.focus({ preventScroll: true });
@@ -1172,6 +1234,60 @@ body {
     show('setup');
   }
 
+  /* ---------- feedback ---------- */
+  var fbScore = 0, fbSending = false;
+  function renderScore() {
+    var html = '';
+    for (var i = 1; i <= 5; i++) {
+      html += '<button type="button" class="score-btn" role="radio" data-score="' + i + '" aria-checked="' + (fbScore === i) + '" aria-label="' + i + '점">' + i + '</button>';
+    }
+    $('#scoreRow').innerHTML = html;
+  }
+  function fbSay(msg) { $('#fbHelp').textContent = msg; }
+  // Apps Script often cannot answer a cross-site request readably; the no-cors retry still delivers it.
+  function postFeedback(body) {
+    var opts = { method: 'POST', body: body, headers: { 'Content-Type': 'text/plain;charset=utf-8' } };
+    return fetch(FEEDBACK_URL, opts).then(function (r) { return !!r && (r.ok || r.type === 'opaque'); }).catch(function () {
+      return fetch(FEEDBACK_URL, { method: 'POST', mode: 'no-cors', body: body, headers: { 'Content-Type': 'text/plain;charset=utf-8' } })
+        .then(function () { return true; }).catch(function () { return false; });
+    });
+  }
+  function sendFeedback() {
+    if (fbSending) return;
+    var bad = $('#fbBad').value.trim();
+    var want = $('#fbWant').value.trim();
+    var contact = $('#fbContact').value.trim();
+    if ($('#fbHp').value) { fbFinish(); return; }
+    if (!fbScore && !bad && !want) { fbSay('점수를 고르거나 한 줄이라도 적어 주세요.'); return; }
+    if (!FEEDBACK_URL) { fbSay('의견 창구를 준비하고 있어요. 곧 열어 둘게요.'); return; }
+    var now = Date.now(), last = 0;
+    try { last = Number(localStorage.getItem('fb_last') || 0); } catch (e) {}
+    if (now - last < 60000) { fbSay('조금 전에 보내셨어요. 1분 뒤에 다시 시도해 주세요.'); return; }
+
+    fbSending = true;
+    $('#fbSend').disabled = true;
+    fbSay('보내는 중이에요…');
+    var body = JSON.stringify({
+      at: new Date().toISOString(), score: fbScore || '',
+      bad: bad, want: want, contact: contact,
+      ua: navigator.userAgent || ''
+    });
+    postFeedback(body).then(function (ok) {
+      fbSending = false;
+      $('#fbSend').disabled = false;
+      if (!ok) { fbSay('보내지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return; }
+      try { localStorage.setItem('fb_last', String(Date.now())); } catch (e) {}
+      fbFinish();
+    });
+  }
+  function fbFinish() {
+    $('#fbForm').hidden = true;
+    $('#fbDone').hidden = false;
+    fbScore = 0;
+    $('#fbBad').value = ''; $('#fbWant').value = ''; $('#fbContact').value = '';
+    renderScore(); fbSay('');
+  }
+
   /* ---------- wiring ---------- */
   // iOS keeps the keyboard open when an empty area is tapped, so close it by hand.
   document.addEventListener('pointerdown', function (e) {
@@ -1290,10 +1406,16 @@ body {
       if (i >= 0) unpick(i);
     });
 
-    $('#fbBtn').addEventListener('click', function () {
-      toast('서비스 준비중입니다.');
-      $('#fbHelp').textContent = '서비스 준비중입니다. 곧 열어 둘게요.';
+    renderScore();
+    if (!FEEDBACK_URL) fbSay('의견 창구를 준비하고 있어요. 곧 열어 둘게요.');
+    $('#scoreRow').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-score]') : null;
+      if (!b) return;
+      var v = Number(b.dataset.score);
+      fbScore = fbScore === v ? 0 : v;
+      renderScore();
     });
+    $('#fbForm').addEventListener('submit', function (e) { e.preventDefault(); sendFeedback(); });
 
     // #today opens straight into 오늘의 운세 (handy for a daily shortcut); #guide / #feedback open those pages.
     var hash = (location.hash || '').slice(1);
