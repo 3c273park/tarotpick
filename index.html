@@ -196,6 +196,18 @@ h1:focus { outline: none; }
 .tips li { padding-left: 14px; border-left: 2px solid var(--line-strong); }
 .backhome { margin-top: 38px; }
 
+/* sports */
+#spFields .label { display: block; margin: 22px 0 8px; }
+#spFields > .label:first-child { margin-top: 0; }
+.side-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.side-btn {
+  min-height: 48px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--muted); font-size: 0.92rem;
+  transition: border-color .2s, background .2s, color .2s;
+}
+.side-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); color: var(--ink); font-weight: 700; }
+.side-note { margin: 8px 0 0; color: var(--faint); font-size: 0.82rem; }
+
 textarea { min-height: 140px; padding: 14px 16px; line-height: 1.7; resize: vertical; background: var(--surface); border-color: var(--line); border-radius: 12px; }
 textarea::placeholder, .input::placeholder { color: var(--faint); }
 textarea:focus, .input:focus { border-color: var(--accent); outline: 2px solid var(--accent-wash); outline-offset: 0; }
@@ -413,6 +425,7 @@ body {
       <button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="메뉴 열기"><span></span><span></span><span></span></button>
       <nav class="menu" id="menu" hidden>
         <button type="button" data-go="setup">홈</button>
+        <button type="button" data-go="sports">스포츠</button>
         <button type="button" data-go="guide">사용 방법</button>
         <button type="button" data-go="feedback">피드백</button>
       </nav>
@@ -500,6 +513,29 @@ body {
     <div class="actionbar">
       <button type="button" class="btn primary block" id="copyPrompt">해석 프롬프트 복사</button>
       <p class="after-copy" id="afterCopy">복사한 뒤 ChatGPT 앱을 열어 붙여넣으세요.</p>
+    </div>
+  </section>
+
+  <!-- 3.5 스포츠 -->
+  <section id="s-sports" class="screen" aria-labelledby="h-sports" hidden>
+    <h1 id="h-sports" tabindex="-1">스포츠 타로</h1>
+    <div class="page-body">
+      <div class="sec">
+        <p class="label" id="spKindLabel">종류</p>
+        <div class="cats" id="spKinds" role="group" aria-labelledby="spKindLabel"></div>
+      </div>
+
+      <div class="sec" id="spFields"></div>
+
+      <div class="sec">
+        <p class="label">스프레드</p>
+        <p class="spread-sum">3<small>장</small></p>
+        <ol class="poslist" id="spPos"></ol>
+      </div>
+
+      <button type="button" class="btn primary block" id="spGo" disabled>카드 뽑기</button>
+      <p class="help" id="spHelp" aria-live="polite"></p>
+      <p class="disclaimer">재미로 보는 기록이에요. 베팅을 권하는 내용이 아닙니다.</p>
     </div>
   </section>
 
@@ -843,7 +879,7 @@ body {
   };
 
   var S = {
-    screen: 'setup', category: 'default', question: '',
+    screen: 'setup', mode: 'general', category: 'default', question: '',
     count: 3, positions: PRESETS.default.slice(),
     picked: [], rem: []
   };
@@ -885,7 +921,7 @@ body {
   }
 
   /* ---------- navigation ---------- */
-  var SCREENS = ['setup', 'pick', 'result', 'guide', 'feedback'];
+  var SCREENS = ['setup', 'pick', 'result', 'sports', 'guide', 'feedback'];
   function show(name) {
     S.screen = name;
     SCREENS.forEach(function (n) { $('#s-' + n).hidden = n !== name; });
@@ -894,6 +930,11 @@ body {
       if (b.dataset.go === name) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
+    if (name === 'setup' && S.mode !== 'general') {   // leaving a sports reading: put the general spread back
+      S.mode = 'general';
+      if (S.savedPos) { S.positions = S.savedPos.slice(); S.count = S.savedCount; }
+      renderSpread(); renderEditor(); validateSetup();
+    }
     if (name === 'feedback' && !$('#fbDone').hidden) {
       $('#fbDone').hidden = true;
       $('#fbForm').hidden = false;
@@ -958,6 +999,7 @@ body {
   }
   function startDraw() {
     if (!validateSetup()) return;
+    S.mode = 'general';
     S.question = $('#question').value.trim();
     S.positions = S.positions.map(function (p, i) { return (p || '').trim() || (i + 1) + '번째 카드'; });
     var ids = []; for (var i = 0; i < DECK.length; i++) ids.push(i);
@@ -971,6 +1013,166 @@ body {
     show('pick');
     layoutB(null, 0);
   }
+
+  /* ---------- sports: its own categories, spreads and prompts ---------- */
+  var SPORTS = {
+    match: { short: '승부예측', name: '축구 승부 예측' },
+    transfer: { short: '이적설', name: '축구 이적설' }
+  };
+  var SP = { kind: 'match', side: 'home' };
+
+  function spVal(id) { var el = $(id); return el ? el.value.trim() : ''; }
+  function spBase() { return SP.side === 'away' ? spVal('#spAway') : spVal('#spHome'); }
+  function sportsPositions() {
+    if (SP.kind === 'transfer') return ['구단 의지', '선수 마음', '성사 여부'];
+    return [(spBase() || '기준 팀') + ' 흐름', '상대 흐름', '결과'];
+  }
+  function sportsTitle() {
+    if (SP.kind === 'transfer') {
+      return spVal('#spPlayer') + ' 이적설 (' + spVal('#spFrom') + ' → ' + spVal('#spTo') + ')';
+    }
+    var when = spVal('#spWhen');
+    return spVal('#spHome') + ' vs ' + spVal('#spAway') + (when ? ' (' + when + ')' : '') + ' 승부 예측';
+  }
+  function renderSpKinds() {
+    $('#spKinds').innerHTML = ['match', 'transfer'].map(function (k) {
+      return '<button type="button" class="cat" data-kind="' + k + '" aria-pressed="' + (SP.kind === k) + '">' + SPORTS[k].short + '</button>';
+    }).join('');
+  }
+  function renderSpFields() {
+    if (SP.kind === 'transfer') {
+      $('#spFields').innerHTML =
+        '<label class="label" for="spPlayer">선수</label>' +
+        '<input class="input" id="spPlayer" type="text" maxlength="40" placeholder="예: 홍길동">' +
+        '<label class="label" for="spFrom">현 소속 구단</label>' +
+        '<input class="input" id="spFrom" type="text" maxlength="40" placeholder="예: 바르셀로나">' +
+        '<label class="label" for="spTo">이적 대상 구단</label>' +
+        '<input class="input" id="spTo" type="text" maxlength="40" placeholder="예: 맨유">';
+    } else {
+      $('#spFields').innerHTML =
+        '<label class="label" for="spHome">홈팀</label>' +
+        '<input class="input" id="spHome" type="text" maxlength="40" placeholder="예: 맨유">' +
+        '<label class="label" for="spAway">원정팀</label>' +
+        '<input class="input" id="spAway" type="text" maxlength="40" placeholder="예: 아스널">' +
+        '<label class="label" for="spWhen">경기 일시 (선택)</label>' +
+        '<input class="input" id="spWhen" type="text" maxlength="40" placeholder="예: 12월 26일 21:00">' +
+        '<p class="label">기준 팀</p>' +
+        '<div class="side-row" id="spSide">' +
+        '<button type="button" class="side-btn" data-side="home" aria-pressed="' + (SP.side === 'home') + '">홈팀</button>' +
+        '<button type="button" class="side-btn" data-side="away" aria-pressed="' + (SP.side === 'away') + '">원정팀</button>' +
+        '</div>' +
+        '<p class="side-note">고른 쪽을 기준으로 승·무·패를 봅니다.</p>';
+    }
+  }
+  function renderSpSpread() {
+    $('#spPos').innerHTML = sportsPositions().map(function (p, i) {
+      return '<li><i>' + (i + 1) + '</i>' + esc(p) + '</li>';
+    }).join('');
+  }
+  function validateSports() {
+    var ok, msg;
+    if (SP.kind === 'transfer') {
+      ok = !!(spVal('#spPlayer') && spVal('#spFrom') && spVal('#spTo'));
+      msg = '선수와 두 구단을 적어 주세요.';
+    } else {
+      ok = !!(spVal('#spHome') && spVal('#spAway'));
+      msg = '두 팀 이름을 적어 주세요.';
+    }
+    $('#spGo').disabled = !ok;
+    $('#spHelp').textContent = ok ? '' : msg;
+    return ok;
+  }
+  function refreshSports() { renderSpSpread(); validateSports(); }
+  function startSportsDraw() {
+    if (!validateSports()) return;
+    if (S.mode === 'general') {           // keep the general screen's spread to come back to
+      S.savedPos = S.positions.slice();
+      S.savedCount = S.count;
+    }
+    S.mode = SP.kind;
+    S.positions = sportsPositions();
+    S.count = 3;
+    S.question = sportsTitle();
+    SP.base = spBase();
+    SP.home = spVal('#spHome'); SP.away = spVal('#spAway'); SP.when = spVal('#spWhen');
+    SP.player = spVal('#spPlayer'); SP.from = spVal('#spFrom'); SP.to = spVal('#spTo');
+    var ids = []; for (var i = 0; i < DECK.length; i++) ids.push(i);
+    S.rem = shuffleArr(ids);
+    S.picked = [null, null, null];
+    done = false;
+    $('#qEcho').textContent = S.question;
+    buildDeck(); syncPickUI();
+    show('pick');
+    layoutB(null, 0);
+  }
+  function cardLines(picked) {
+    return picked.map(function (p, i) {
+      return (i + 1) + '. [' + S.positions[i] + '] ' + p.card.name + ' (' + (p.reversed ? '역방향' : '정방향') + ')';
+    }).join('\n');
+  }
+  function buildMatchPrompt(picked) {
+    var base = SP.base || '기준 팀';
+    var where = SP.side === 'away' ? '원정' : '홈';
+    var pos = S.positions;
+    return '[역할]\n' +
+      '너는 20년 경력의 심층 상징 분석 전문 타로 마스터야. 칼 융의 원형 심리학과 타로 상징 체계를 결합해, 축구 경기의 흐름을 직관적이고 현실적인 언어로 읽어 줘. 이 결과는 재미용 기록이며 베팅 권유가 아니야.\n\n' +
+      '[상담 맥락]\n' +
+      '- 상담 분야: 축구 승부 예측\n' +
+      '- 경기: ' + SP.home + ' vs ' + SP.away + (SP.when ? ' (' + SP.when + ')' : '') + '\n' +
+      '- ' + base + ' 위치: ' + where + '\n' +
+      '- 사용한 스프레드: 3장 스프레드 (' + pos.join(' / ') + ')\n\n' +
+      '[뽑힌 카드 목록]\n' + cardLines(picked) + '\n\n' +
+      '[분석 및 요청 사항]\n' +
+      '1. 각 카드의 핵심 상징과 해당 위치에서의 보편적인 의미를 분석할 것. 역방향은 의미의 약화, 지연, 왜곡으로 해석할 것.\n' +
+      '2. 1번과 2번 카드의 에너지(원소의 조화/충돌, 공격성과 수비성, 흐름)를 비교하고, 3번 카드로 최종 결과를 정할 것.\n' +
+      '3. 실제 경기력, 순위, 부상, 감독, 이적 같은 외부 정보는 사용하지 말고, 뽑힌 카드만 근거로 할 것.\n' +
+      '4. 결과는 반드시 승 / 무 / 패 중 하나로 정할 것. 애매해도 하나를 고르고, 근거가 약하면 확신도를 낮출 것.\n' +
+      '5. 건강, 부상, 사생활, 범죄 의혹, 선수 개인 비방은 다루지 말 것. 베팅 권유, 금액 추천, "확실하다" 같은 단정 표현도 쓰지 말 것.\n\n' +
+      '[출력 형식] (이 형식만 사용, 인사말과 맺음말 없음)\n' +
+      '[카드 해석]\n' +
+      '- 1번 (' + pos[0] + '): 카드명, 방향, 해석 2~3문장\n' +
+      '- 2번 (' + pos[1] + '): 카드명, 방향, 해석 2~3문장\n' +
+      '- 3번 (' + pos[2] + '): 카드명, 방향, 해석 2~3문장\n\n' +
+      '[종합]\n- 세 카드의 상호작용을 3~4문장으로 설명\n\n' +
+      '[예측]\n' +
+      '- ' + base + ' 기준: 승 / 무 / 패 중 하나\n' +
+      '- 프로토 표기(홈팀 기준): 승 / 무 / 패 중 하나\n' +
+      '- 카드 확신도: 1~5';
+  }
+  function buildTransferPrompt(picked) {
+    var pos = S.positions;
+    return '[역할]\n' +
+      '너는 20년 경력의 심층 상징 분석 전문 타로 마스터야. 칼 융의 원형 심리학과 타로 상징 체계를 결합해, 이적설의 흐름을 직관적이고 현실적인 언어로 읽어 줘. 이 결과는 재미용 해석이며 사실 확인이나 정보 제공이 아니야.\n\n' +
+      '[상담 맥락]\n' +
+      '- 상담 분야: 축구 이적설\n' +
+      '- 이적설 내용: ' + SP.player + ', ' + SP.from + ' → ' + SP.to + '\n' +
+      '- 사용한 스프레드: 3장 스프레드 (' + pos.join(' / ') + ')\n\n' +
+      '[뽑힌 카드 목록]\n' + cardLines(picked) + '\n\n' +
+      '[분석 및 요청 사항]\n' +
+      '1. 각 카드의 핵심 상징과 해당 위치에서의 보편적인 의미를 분석할 것. 역방향은 의미의 약화, 지연, 왜곡으로 해석할 것.\n' +
+      '2. 1번(구단)과 2번(선수) 카드의 방향과 에너지가 맞물리는지, 어긋나는지를 비교하고, 3번 카드로 최종 결과를 정할 것.\n' +
+      '3. 실제 보도, 계약 조건, 이적료, 선수 실제 발언 같은 외부 정보는 사용하지 말고, 뽑힌 카드만 근거로 할 것.\n' +
+      '4. 결과는 반드시 유력 / 보류 / 무산 중 하나로 정할 것. 애매해도 하나를 고르고, 근거가 약하면 확신도를 낮출 것.\n' +
+      '5. 선수의 건강, 가족, 사생활, 금전 문제와 불화, 비리 의혹은 다루지 말 것. 선수와 구단을 비방하는 표현과 "확정", "100%" 같은 단정 표현도 쓰지 말 것.\n\n' +
+      '[출력 형식] (이 형식만 사용, 인사말과 맺음말 없음)\n' +
+      '[카드 해석]\n' +
+      '- 1번 (' + pos[0] + '): 카드명, 방향, 해석 2~3문장\n' +
+      '- 2번 (' + pos[1] + '): 카드명, 방향, 해석 2~3문장\n' +
+      '- 3번 (' + pos[2] + '): 카드명, 방향, 해석 2~3문장\n\n' +
+      '[종합]\n- 세 카드의 상호작용을 3~4문장으로 설명\n\n' +
+      '[예측]\n' +
+      '- 결과: 유력 / 보류 / 무산 중 하나\n' +
+      '- 카드 확신도: 1~5';
+  }
+  function currentPrompt(picked) {
+    if (S.mode === 'match') return buildMatchPrompt(picked);
+    if (S.mode === 'transfer') return buildTransferPrompt(picked);
+    return buildPrompt(S.question, S.category, S.count, S.positions, picked);
+  }
+  function currentLabel() {
+    return S.mode === 'general' ? CATEGORY_NAMES[S.category] : SPORTS[S.mode].name;
+  }
+  function homeScreen() { return S.mode === 'general' ? 'setup' : 'sports'; }
 
   /* ---------- screen 2: pick (scrub, then pull up) ---------- */
   var bzone = $('#bzone');
@@ -1167,7 +1369,7 @@ body {
     var picked = pickedCards();
     $('#rQuestion').textContent = S.question;
     $('#rMeta').innerHTML =
-      '<span class="pill">' + esc(CATEGORY_NAMES[S.category]) + '</span>' +
+      '<span class="pill">' + esc(currentLabel()) + '</span>' +
       '<span class="pill">' + S.count + '장 스프레드</span>';
     $('#grid').innerHTML = picked.map(function (p, i) {
       var c = p.card;
@@ -1181,7 +1383,7 @@ body {
         '<p class="kw">' + esc(p.reversed ? c.kwRev : c.kwUp) + '</p>' +
         '</article>';
     }).join('');
-    $('#promptPreview').textContent = buildPrompt(S.question, S.category, S.count, S.positions, picked);
+    $('#promptPreview').textContent = currentPrompt(picked);
     $('#manual').hidden = true;
     setAfterCopy('복사한 뒤 ChatGPT 앱을 열어 붙여넣으세요.', false);
   }
@@ -1204,7 +1406,7 @@ body {
   }
   // The prompt already carries the question and the drawn cards, so one copy is all the AI needs.
   function copyPrompt() {
-    var prompt = buildPrompt(S.question, S.category, S.count, S.positions, pickedCards());
+    var prompt = currentPrompt(pickedCards());
     copyText(prompt).then(function (ok) {
       if (ok) {
         setAfterCopy('ChatGPT 앱을 열어 붙여넣으세요.', true);
@@ -1224,14 +1426,19 @@ body {
     });
   }
   function newReading() {
+    var back = homeScreen();
     S.question = ''; S.picked = []; S.rem = []; done = false;
-    $('#question').value = '';
     bzone.style.opacity = 1;
     $('#pickActions').hidden = false;
     $('#toResult').hidden = true;
-    applyPreset(S.category);
-    validateSetup();
-    show('setup');
+    if (back === 'setup') {
+      $('#question').value = '';
+      applyPreset(S.category);
+      validateSetup();
+    } else {
+      refreshSports();
+    }
+    show(back);
   }
 
   /* ---------- feedback ---------- */
@@ -1362,7 +1569,27 @@ body {
     $('#question').addEventListener('input', validateSetup);
     $('#go').addEventListener('click', startDraw);
 
-    $('#pickBack').addEventListener('click', function () { show('setup'); });
+    $('#pickBack').addEventListener('click', function () { show(homeScreen()); });
+
+    // sports
+    renderSpKinds(); renderSpFields(); refreshSports();
+    $('#spKinds').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-kind]') : null;
+      if (!b || b.dataset.kind === SP.kind) return;
+      SP.kind = b.dataset.kind;
+      renderSpKinds(); renderSpFields(); refreshSports();
+    });
+    $('#spFields').addEventListener('input', refreshSports);
+    $('#spFields').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-side]') : null;
+      if (!b) return;
+      SP.side = b.dataset.side;
+      Array.prototype.forEach.call(document.querySelectorAll('#spSide .side-btn'), function (el) {
+        el.setAttribute('aria-pressed', String(el.dataset.side === SP.side));
+      });
+      refreshSports();
+    });
+    $('#spGo').addEventListener('click', startSportsDraw);
     $('#shuffle').addEventListener('click', doShuffle);
     $('#randomPick').addEventListener('click', autoPick);
     $('#toResult').addEventListener('click', function () { buildResult(); show('result'); });
